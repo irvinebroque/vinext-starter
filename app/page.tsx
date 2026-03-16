@@ -1,65 +1,95 @@
-import Image from "next/image";
+import { env } from "cloudflare:workers";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+type TableRow = {
+  name: string;
+};
+
+async function getDatabaseSnapshot() {
+  try {
+    const result = await env.MY_D1_DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    ).all<TableRow>();
+
+    return {
+      ok: true,
+      tables: result.results,
+      queriedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      tables: [] as TableRow[],
+      queriedAt: new Date().toISOString(),
+      message: error instanceof Error ? error.message : "Unknown D1 error",
+    };
+  }
+}
+
+export default async function Home() {
+  const database = await getDatabaseSnapshot();
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <main className="min-h-screen bg-slate-950 px-6 py-20 text-slate-50">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+        <div className="space-y-4">
+          <p className="text-sm font-medium uppercase tracking-[0.3em] text-cyan-300">
+            SSR + D1 binding
+          </p>
+          <h1 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">
+            The homepage now runs a D1 query during server render.
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="max-w-2xl text-lg text-slate-300">
+            This page imports `env` from `cloudflare:workers`, uses the `MY_D1_DB`
+            binding, and queries SQLite metadata before the HTML is returned.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+        <section className="rounded-3xl border border-white/10 bg-white/5 p-6 shadow-2xl shadow-cyan-950/30 backdrop-blur">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-xl font-semibold text-white">Query result</h2>
+              <p className="text-sm text-slate-400">
+                Rendered on the server at {database.queriedAt}
+              </p>
+            </div>
+            <span
+              className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-medium ${database.ok ? "bg-emerald-400/15 text-emerald-300" : "bg-rose-400/15 text-rose-300"}`}
+            >
+              {database.ok ? "D1 query succeeded" : "D1 query failed"}
+            </span>
+          </div>
+
+          {database.ok ? (
+            <div className="mt-6 space-y-3">
+              <p className="text-sm text-slate-300">
+                Tables discovered in `MY_D1_DB`: {database.tables.length}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {database.tables.length > 0 ? (
+                  database.tables.map((table) => (
+                    <div
+                      key={table.name}
+                      className="rounded-2xl border border-white/10 bg-slate-900/80 px-4 py-3 font-mono text-sm text-cyan-200"
+                    >
+                      {table.name}
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-white/10 bg-slate-900/60 px-4 py-3 text-sm text-slate-400">
+                    No tables found yet. The SSR query still reached D1 successfully.
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-6 rounded-2xl border border-rose-400/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">
+              {database.message}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
   );
 }
