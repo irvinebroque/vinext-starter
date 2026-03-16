@@ -12,5 +12,12 @@
   },
   "images": {
     "binding": "IMAGES"
-  }
+  },
+    "d1_databases": [
+    {
+      "binding": "MY_D1_DB",
+      "database_name": "can-be-anything",
+      "database_id": "can-be-anything"
+    }
+  ]
 }
