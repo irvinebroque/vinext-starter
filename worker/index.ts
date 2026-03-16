@@ -3,7 +3,7 @@
  * Edit freely or delete to regenerate on next deploy.
  *
  * For apps without image optimization, you can use vinext/server/app-router-entry
- * directly in wrangler.jsonc: "main": "vinext/server/app-router-entry"
+ * directly in vite.config.ts via cloudflare({ config: { main: "vinext/server/app-router-entry" } })
  */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import type { ImageConfig } from "vinext/server/image-optimization";
